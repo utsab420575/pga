@@ -1010,6 +1010,10 @@ class HomeController extends Controller
     {
         $departments = Department::all();
 
+        // Application types for fees
+        $admissionType   = Applicationtype::find(1);
+        $equivalanceType = Applicationtype::find(2);
+
         // Admission
         $admission_fees = Applicant::with(['department', 'user', 'payment'])
             ->select('applicants.*')
@@ -1041,6 +1045,16 @@ class HomeController extends Controller
             return optional($item->payment)->amount ?? 0;
         });
 
+        // Counts breakdown for admission
+        $admission_paid_count = $admission_fees->filter(function ($item) {
+            return optional($item->payment)->payment_type !== 'university_member';
+        })->count();
+
+        $admission_uni_member_count = $admission_fees->filter(function ($item) {
+            return optional($item->payment)->payment_type === 'university_member';
+        })->count();
+
+        $equivalance_paid_count = $equivalance_fees->count();
 
         // ==== METHOD/BANK-WISE SUMMARY ====
 
@@ -1064,10 +1078,6 @@ class HomeController extends Controller
             ->groupBy('bankname')
             ->get();
 
-
-
-
-
         return view('payment-report')
             ->with('departments', $departments)
             ->with('admission_fees', $admission_fees)
@@ -1075,8 +1085,12 @@ class HomeController extends Controller
             ->with('admission_total_amount', $admission_total_amount)
             ->with('equivalance_total_amount', $equivalance_total_amount)
             ->with('admission_method_summaries', $admission_method_summaries)
-            ->with('equivalance_method_summaries', $equivalance_method_summaries);
-
+            ->with('equivalance_method_summaries', $equivalance_method_summaries)
+            ->with('admissionType', $admissionType)
+            ->with('equivalanceType', $equivalanceType)
+            ->with('admission_paid_count', $admission_paid_count)
+            ->with('admission_uni_member_count', $admission_uni_member_count)
+            ->with('equivalance_paid_count', $equivalance_paid_count);
     }
 
 

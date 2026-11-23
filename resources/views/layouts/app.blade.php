@@ -172,6 +172,11 @@
                                     <i class="fas fa-user-edit mr-2 text-primary"></i>Edit Applicant Information
                                 </a>
                                 <div class="dropdown-divider"></div>
+                                <h6 class="dropdown-header">Payments</h6>
+                                <a class="dropdown-item" href="{{ route('admin.manual_payment.index') }}">
+                                    <i class="fas fa-university mr-2 text-info"></i>Faculty Payment
+                                </a>
+                                <div class="dropdown-divider"></div>
                                 <a class="dropdown-item" href="{{ route('admin.activity_logs.index') }}">
                                     <i class="fas fa-history mr-2 text-info"></i>Activity Log
                                 </a>

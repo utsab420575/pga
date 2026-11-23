@@ -39,6 +39,7 @@ use App\Http\Controllers\Admin\PasswordController as AdminPasswordController;
 use App\Http\Controllers\Admin\ActivityLogController as AdminActivityLogController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\AttachmentRequirementController as AdminAttachmentRequirementController;
+use App\Http\Controllers\Admin\ManualPaymentController as AdminManualPaymentController;
 use App\Http\Controllers\Admin\FinalSubmitController as AdminFinalSubmitController;
 use App\Http\Controllers\Admin\ApplicantController as AdminApplicantController;
 
@@ -501,6 +502,12 @@ Route::prefix('admin/settings')->middleware(['auth', 'roles:admin'])->group(func
     // Edit Applicant Information
     Route::get('applicants',           [AdminApplicantController::class, 'index'])->name('admin.applicants.index');
     Route::put('applicants/{id}',      [AdminApplicantController::class, 'update'])->name('admin.applicants.update');
+
+    // Faculty / University-Member Manual Payment
+    Route::get('manual-payment',                      [AdminManualPaymentController::class, 'index'])->name('admin.manual_payment.index');
+    Route::post('manual-payment/{applicant}/store',   [AdminManualPaymentController::class, 'store'])->name('admin.manual_payment.store');
+    Route::post('manual-payment/{applicant}/undo',    [AdminManualPaymentController::class, 'undo'])->name('admin.manual_payment.undo');
+    Route::get('manual-payment/{applicant}/document', [AdminManualPaymentController::class, 'document'])->name('admin.manual_payment.document');
 });
 
 // ============================================================

@@ -99,7 +99,12 @@
 
         <div class="row mt-5">
             <div class="col-md-12" align="center">
-                <h3>Payment Summary</h3><br>
+                <h3>Payment Summary</h3>
+                <div class="text-muted" style="font-size: 0.95rem;">
+                    <strong>&bull;</strong> Eligibility Test Fee = {{ (int)($equivalanceType->fee ?? 0) == ($equivalanceType->fee ?? 0) ? (int)($equivalanceType->fee ?? 0) : ($equivalanceType->fee ?? 0) }}<br>
+                    <strong>&bull;</strong> Admission Test Fee = {{ (int)($admissionType->fee ?? 0) == ($admissionType->fee ?? 0) ? (int)($admissionType->fee ?? 0) : ($admissionType->fee ?? 0) }}
+                </div>
+                <br>
             </div>
         </div>
         <div class="row justify-content-center">
@@ -114,14 +119,25 @@
                     <tbody>
                     <tr>
                         <td>Admission</td>
-                        <td>Bkash/Agrani/Nagad</td>
-                        <td>{{ $admission_fees->count() }}</td>
+                        <td>Bkash/Agrani</td>
+                        <td>
+                            {{ $admission_fees->count() }}
+                            <div class="small text-muted">
+                                <strong>&bull;</strong> Paid Applicant={{ $admission_paid_count }}<br>
+                                <strong>&bull;</strong> University member={{ $admission_uni_member_count }}
+                            </div>
+                        </td>
                         <td>{{ $admission_total_amount }}</td>
                     </tr>
                     <tr>
                         <td>Equivalance</td>
-                        <td>Bkash/Agrani/Nagad</td>
-                        <td>{{ $equivalance_fees->count() }}</td>
+                        <td>Bkash/Agrani</td>
+                        <td>
+                            {{ $equivalance_fees->count() }}
+                            <div class="small text-muted">
+                                <strong>&bull;</strong> Paid applicant={{ $equivalance_paid_count }}
+                            </div>
+                        </td>
                         <td>{{ $equivalance_total_amount }}</td>
                     </tr>
                     </tbody>
@@ -167,7 +183,7 @@
                                 <td>{{$admission_fee->department->short_name}}</td>
                                 <td>{{$admission_fee->roll}}</td>
                                 <td>{{$admission_fee->user->name}}</td>
-                                <td>{{ $admission_fee->payment?->trxid ?? 'no-payment' }}</td>
+                                <td>{{ $admission_fee->payment?->payment_type === 'university_member' ? '' : ($admission_fee->payment?->trxid ?? 'no-payment') }}</td>
                                 <td>{{ $admission_fee->payment?->paymentdate ?? '-' }}</td>
                                 <td>{{ $admission_fee->payment?->bankname ?? '-' }}</td>
                                 <td>{{ $admission_fee->payment?->amount ?? '-' }}</td>
