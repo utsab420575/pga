@@ -50,11 +50,13 @@
                                         <td>{{ $application->applicationtype->type }}</td>
                                         <td>
                                             @if($application->applicationtype->id == 1 && $application->admission_approve == 0)
-                                                <span class="badge bg-warning text-dark">Pending</span>
+                                                <span class="badge bg-warning text-dark">Pending for approval</span>
+                                                @include('applicant._pending-note', ['application' => $application])
                                             @elseif($application->applicationtype->id == 1 && $application->admission_approve == 1)
                                                 <span class="badge bg-success">Approved</span>
                                             @elseif($application->applicationtype->id == 2 && $application->eligibility_approve == 0)
-                                                <span class="badge bg-warning text-dark">Pending</span>
+                                                <span class="badge bg-warning text-dark">Pending for approval</span>
+                                                @include('applicant._pending-note', ['application' => $application])
                                             @elseif($application->applicationtype->id == 2 && $application->eligibility_approve == 1)
                                                 <span class="badge bg-success">Approved</span>
                                             @else
