@@ -49,7 +49,18 @@
                                         <td>{{ $application->studenttype->type }}</td>
                                         <td>{{ $application->applicationtype->type }}</td>
                                         <td>
-                                            @if($application->applicationtype->id == 1 && $application->admission_approve == 0)
+                                            {{-- Rejected wins over "not finally submitted": the head can reject before Final Submit --}}
+                                            @if($application->applicationtype->id == 1 && $application->admission_approve == 2)
+                                                <span class="badge bg-danger text-white">Rejected</span>
+                                                @if((int) $application->final_submit !== 1)
+                                                    <small class="d-block text-danger mt-1">
+                                                        Your application was not finally submitted and has been rejected by the department.
+                                                    </small>
+                                                @endif
+                                            @elseif((int) $application->final_submit !== 1 && in_array((int) $application->applicationtype->id, [1, 2], true))
+                                                <span class="badge bg-danger text-white">Application Not Finally Submitted</span>
+                                                @include('applicant._pending-note', ['application' => $application])
+                                            @elseif($application->applicationtype->id == 1 && $application->admission_approve == 0)
                                                 <span class="badge bg-warning text-dark">Pending for approval</span>
                                                 @include('applicant._pending-note', ['application' => $application])
                                             @elseif($application->applicationtype->id == 1 && $application->admission_approve == 1)
@@ -61,6 +72,10 @@
                                                 <span class="badge bg-success">Approved</span>
                                             @else
                                                 <span class="badge bg-secondary">N/A</span>
+                                            @endif
+
+                                            @if($application->applicationtype->id == 1 && $application->admission_comment)
+                                                <small class="d-block mt-1" style="white-space: pre-line;"><strong>Comment:</strong> {{ $application->admission_comment }}</small>
                                             @endif
                                         </td>
                                         <td><span class="badge badge-secondary">{{ $application->roll }}</span></td>

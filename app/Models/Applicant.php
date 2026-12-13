@@ -12,6 +12,28 @@ class Applicant extends Model
 
     protected $guarded = [];
 
+    // admission_approve values
+    const ADMISSION_PENDING  = 0;
+    const ADMISSION_APPROVED = 1;
+    const ADMISSION_REJECTED = 2;
+
+    // admission_approve => [label, Bootstrap 4 badge class]
+    const ADMISSION_STATUSES = [
+        self::ADMISSION_PENDING  => ['Pending for approval', 'badge-warning'],
+        self::ADMISSION_APPROVED => ['Approved', 'badge-success'],
+        self::ADMISSION_REJECTED => ['Rejected', 'badge-danger'],
+    ];
+
+    public function admissionStatusLabel(): string
+    {
+        return self::ADMISSION_STATUSES[(int) $this->admission_approve][0] ?? 'Unknown';
+    }
+
+    public function admissionStatusBadge(): string
+    {
+        return self::ADMISSION_STATUSES[(int) $this->admission_approve][1] ?? 'badge-secondary';
+    }
+
     protected function activityApplicantId(): ?int { return $this->id; }
 
     // Existing relationships

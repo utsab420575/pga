@@ -75,8 +75,8 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="badge {{ (int) $item->admission_approve === 1 ? 'badge-success' : 'badge-secondary' }}">
-                                        {{ (int) $item->admission_approve === 1 ? 'Approved' : 'Pending' }}
+                                    <span class="badge {{ $item->admissionStatusBadge() }}">
+                                        {{ $item->admissionStatusLabel() }}
                                     </span>
                                 </td>
                                 <td class="text-center">
@@ -95,6 +95,7 @@
                                                 'final_submit'        => (int) $item->final_submit,
                                                 'eligibility_approve' => (int) $item->eligibility_approve,
                                                 'admission_approve'   => (int) $item->admission_approve,
+                                                'admission_comment'   => $item->admission_comment,
                                                 'edit_per'            => (int) $item->edit_per,
                                             ]) }}">
                                         <i class="fas fa-edit mr-1"></i>Edit
@@ -120,13 +121,13 @@
 </div>
 
 @php
-    // name => [label, label for 0, label for 1]
+    // name => [label, [value => option label]]
     $flags = [
-        'payment_status'      => ['Payment Status', 'Unpaid', 'Paid'],
-        'final_submit'        => ['Final Submit', 'Not Submitted', 'Submitted'],
-        'eligibility_approve' => ['Eligibility Approval', 'Pending', 'Approved'],
-        'admission_approve'   => ['Admission Approval', 'Pending', 'Approved'],
-        'edit_per'            => ['Edit Permission', 'No', 'Yes'],
+        'payment_status'      => ['Payment Status', ['Unpaid', 'Paid']],
+        'final_submit'        => ['Final Submit', ['Not Submitted', 'Submitted']],
+        'eligibility_approve' => ['Eligibility Approval', ['Pending', 'Approved']],
+        'admission_approve'   => ['Admission Approval', array_map(fn ($s) => $s[0], \App\Models\Applicant::ADMISSION_STATUSES)],
+        'edit_per'            => ['Edit Permission', ['No', 'Yes']],
     ];
 @endphp
 
@@ -210,12 +211,13 @@
                     </div>
 
                     <div class="form-row">
-                        @foreach($flags as $name => [$label, $off, $on])
+                        @foreach($flags as $name => [$label, $options])
                             <div class="form-group col-md-4">
                                 <label for="{{ $name }}">{{ $label }} <span class="text-danger">*</span></label>
                                 <select id="{{ $name }}" name="{{ $name }}" class="form-control track" data-label="{{ $label }}" required>
-                                    <option value="0">{{ $off }}</option>
-                                    <option value="1">{{ $on }}</option>
+                                    @foreach($options as $value => $text)
+                                        <option value="{{ $value }}">{{ $text }}</option>
+                                    @endforeach
                                 </select>
                                 @if($name === 'payment_status')
                                     <small class="form-text text-muted">Does not create a payment record.</small>
@@ -223,6 +225,13 @@
                                 <div class="invalid-feedback" data-error-for="{{ $name }}"></div>
                             </div>
                         @endforeach
+                    </div>
+
+                    <div class="form-group">
+                        <label for="admission_comment">Admission Comment</label>
+                        <textarea id="admission_comment" name="admission_comment" rows="2" maxlength="1000" class="form-control track"
+                                  data-label="Admission Comment" placeholder="Shown to the applicant under Approval Status"></textarea>
+                        <div class="invalid-feedback" data-error-for="admission_comment"></div>
                     </div>
                 </div>
                 <div class="modal-footer">

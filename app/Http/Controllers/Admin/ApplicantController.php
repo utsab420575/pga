@@ -79,9 +79,11 @@ class ApplicantController extends Controller
             'final_submit'        => 'required|in:0,1',
             'edit_per'            => 'required|in:0,1',
             'eligibility_approve' => 'required|in:0,1',
-            'admission_approve'   => 'required|in:0,1',
+            'admission_approve'   => 'required|in:' . implode(',', array_keys(Applicant::ADMISSION_STATUSES)),
+            'admission_comment'   => 'nullable|string|max:1000',
         ]);
-        $data['university_type'] = ($data['university_type'] ?? null) ?: null;
+        $data['university_type']   = ($data['university_type'] ?? null) ?: null;
+        $data['admission_comment'] = trim((string) ($data['admission_comment'] ?? '')) ?: null;
 
         $this->checkBusinessRules($applicant, $data);
 

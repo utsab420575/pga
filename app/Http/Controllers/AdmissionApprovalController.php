@@ -11,12 +11,16 @@ use ZipArchive;
 
 class AdmissionApprovalController extends Controller
 {
-    public function toggle(Request $request, Applicant $applicant)
+    /**
+     * Set admission_approve to pending (undo), approved or rejected, with an optional comment
+     * shown to the applicant. An empty comment leaves the stored one untouched; undo clears it.
+     */
+    public function updateStatus(Request $request, Applicant $applicant)
     {
-        // role-based guard: heads can only act on their own department
+        // role-based guard: heads can only act on their own department, admins on any
         $user = auth()->user();
 
-        if ($user->user_type != 'head') {
+        if (!in_array($user->user_type, ['head', 'admin'], true)) {
             abort(403, 'You are not allowed to update this applicant.');
         }
 
@@ -26,9 +30,22 @@ class AdmissionApprovalController extends Controller
             }
         }
 
-        // optional: only allow toggle if final_submit + payment done
-        if ($applicant->final_submit != 1 || $applicant->payment_status != 1) {
-            return response()->json(['ok' => false, 'msg' => 'Applicant is not eligible to be approved yet.'], 422);
+        $data = $request->validate([
+            'status'  => 'required|in:' . implode(',', array_keys(Applicant::ADMISSION_STATUSES)),
+            'comment' => 'nullable|string|max:1000',
+        ]);
+
+        if ((int) $applicant->applicationtype_id !== 1) {
+            return response()->json(['ok' => false, 'msg' => 'This is not an admission application.'], 422);
+        }
+
+        // payment must be done for any decision; approval also needs final submit
+        // (reject / undo are allowed before final submit)
+        if ($applicant->payment_status != 1) {
+            return response()->json(['ok' => false, 'msg' => 'Applicant has not completed payment.'], 422);
+        }
+        if ((int) $data['status'] === Applicant::ADMISSION_APPROVED && $applicant->final_submit != 1) {
+            return response()->json(['ok' => false, 'msg' => 'Applicant has not done Final Submit yet. Approval is allowed only after Final Submit.'], 422);
         }
 
         // ✅ Date gate: allow ONLY between admission_approval_start_date and admission_approval_last_date
@@ -58,18 +75,24 @@ class AdmissionApprovalController extends Controller
             ], 422);
         }
 
-        // toggle value
-        $applicant->admission_approve = $applicant->admission_approve ? 0 : 1;
-        $applicant->save();
+        $status  = (int) $data['status'];
+        $comment = trim((string) ($data['comment'] ?? ''));
 
-        $approved = (int) $applicant->admission_approve === 1;
+        $applicant->admission_approve = $status;
+        if ($status === Applicant::ADMISSION_PENDING) {
+            $applicant->admission_comment = null;
+        } elseif ($comment !== '') {
+            $applicant->admission_comment = $comment;
+        }
+        $applicant->save(); // LogsApplicantActivity records the change
 
         return response()->json([
-            'ok'       => true,
-            'approved' => $approved,
-            'label'    => $approved ? 'Undo' : 'Approve Admission',
-            'class'    => $approved ? 'btn-danger' : 'btn-success',
-            'id'       => $applicant->id,
+            'ok'      => true,
+            'id'      => $applicant->id,
+            'status'  => $status,
+            'label'   => $applicant->admissionStatusLabel(),
+            'badge'   => $applicant->admissionStatusBadge(),
+            'comment' => $applicant->admission_comment,
         ]);
     }
 
@@ -327,7 +350,7 @@ class AdmissionApprovalController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
 
             // Headings
-            fputcsv($out, ['Roll','Department','Degree','Name','Father Name','Payment Date','Mobile','Admission Status']);
+            fputcsv($out, ['Roll','Department','Degree','Name','Father Name','Payment Date','Mobile','Admission Status','Comment']);
 
             foreach ($rows as $a) {
                 $roll    = $a->roll;
@@ -337,9 +360,9 @@ class AdmissionApprovalController extends Controller
                 $father  = optional($a->basicInfo)->f_name;
                 $payDate = optional($a->payment)->paymentdate ? \Carbon\Carbon::parse($a->payment->paymentdate)->toDateString() : '';
                 $mobile  = optional($a->user)->phone;
-                $status  = (int)$a->admission_approve === 1 ? 'Approved' : 'Pending';
+                $status  = $a->admissionStatusLabel();
 
-                fputcsv($out, [$roll,$dept,$degree,$name,$father,$payDate,$mobile,$status]);
+                fputcsv($out, [$roll,$dept,$degree,$name,$father,$payDate,$mobile,$status,$a->admission_comment]);
             }
 
             fclose($out);

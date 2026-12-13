@@ -200,33 +200,47 @@
 
                                     {{-- Admission Status --}}
                                     @php
-                                        $isApproved = (int)$row->admission_approve === 1;
+                                        $admStatus = (int) $row->admission_approve;
                                     @endphp
                                     <td class="cell-status">
-                                        <span
-                                            id="status-{{ $row->id }}"
-                                            class="badge {{ $isApproved ? 'bg-success' : 'bg-secondary' }}">
-                                            {{ $isApproved ? 'Approved' : 'Pending' }}
+                                        <span id="status-{{ $row->id }}" class="badge {{ $row->admissionStatusBadge() }}">
+                                            {{ $row->admissionStatusLabel() }}
                                         </span>
+                                        <div id="comment-{{ $row->id }}" class="small text-muted mt-1 {{ $row->admission_comment ? '' : 'd-none' }}"
+                                             style="white-space: pre-line;">{{ $row->admission_comment }}</div>
                                     </td>
 
-                                    {{-- Actions --}}
+                                    {{-- Actions: buttons shown depend on the current status --}}
                                     <td>
-                                        @php
-                                            $isApproved = (int)$row->admission_approve === 1;
-                                        @endphp
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm {{ $isApproved ? 'btn-danger' : 'btn-success' }} btn-approve-admission"
-                                            data-applicant="{{ $row->id }}"
-                                            data-approved="{{ (int)$row->admission_approve }}"
-                                            data-roll="{{ $row->roll }}"
-                                            data-url="{{ route('approve-admission.toggle', $row->id) }}"
-                                            data-status-target="#status-{{ $row->id }}"
-                                            title="{{ $isApproved ? 'Undo' : 'Approve Admission' }}"
-                                        >
-                                            {{ $isApproved ? 'Undo' : 'Eligible for Admission Test' }}
-                                        </button>
+                                        <span class="admission-actions"
+                                              data-status="{{ $admStatus }}"
+                                              data-roll="{{ $row->roll }}"
+                                              data-url="{{ route('approve-admission.status', $row->id) }}"
+                                              data-id="{{ $row->id }}"
+                                              data-final="{{ (int) $row->final_submit === 1 ? '1' : '0' }}">
+                                            <textarea class="form-control form-control-sm admission-comment {{ $admStatus === 0 ? '' : 'd-none' }}"
+                                                      data-show-for="0" rows="2" maxlength="1000"
+                                                      placeholder="Comment for the applicant (optional)"
+                                                      aria-label="Comment for Applicant Roll {{ $row->roll }}"></textarea>
+                                            {{-- Approval only after Final Submit; rejection is allowed before it --}}
+                                            <button type="button" class="btn btn-sm btn-success btn-admission-status mt-1 {{ $admStatus === 0 ? '' : 'd-none' }}"
+                                                    data-show-for="0" data-set="1"
+                                                    @if((int) $row->final_submit !== 1) disabled title="Available after Final Submit" @endif>
+                                                Eligible for Admission Test
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-danger btn-admission-status mt-1 {{ $admStatus === 0 ? '' : 'd-none' }}"
+                                                    data-show-for="0" data-set="2">
+                                                Reject
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-warning btn-admission-status mt-1 {{ $admStatus === 1 ? '' : 'd-none' }}"
+                                                    data-show-for="1" data-set="0">
+                                                Undo Approve
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-warning btn-admission-status mt-1 {{ $admStatus === 2 ? '' : 'd-none' }}"
+                                                    data-show-for="2" data-set="0">
+                                                Undo Reject
+                                            </button>
+                                        </span>
 
                                         {{-- Show Applicant (always open) --}}
                                         @php
@@ -293,30 +307,77 @@
     <script>
         const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
-        // Approve / Undo with confirm
+        // Approve / Reject / Undo with confirm. data-set is the new admission_approve value.
+        function commentNote(comment) {
+            const div = document.createElement('div');
+            div.textContent = comment;
+            return comment
+                ? `<div class="mt-2 text-left small"><strong>Comment:</strong><div style="white-space: pre-line;">${div.innerHTML}</div></div>`
+                : '<div class="mt-2 small text-muted">No comment will be saved.</div>';
+        }
+
+        const ADMISSION_DIALOGS = {
+            '1': (roll, current, comment) => ({
+                title: 'Eligible for Admission Test?',
+                html: `Approve Applicant Roll ${roll}?${commentNote(comment)}`,
+                icon: 'question',
+                confirmButtonText: 'Yes, approve',
+                confirmButtonColor: '#28a745'
+            }),
+            '2': (roll, current, comment) => ({
+                title: 'Reject this applicant?',
+                html: `Reject Applicant Roll ${roll}?${commentNote(comment)}`,
+                icon: 'warning',
+                confirmButtonText: 'Yes, reject',
+                confirmButtonColor: '#dc3545'
+            }),
+            '0': (roll, current) => ({
+                title: current === '1' ? 'Undo approval?' : 'Undo rejection?',
+                text: `Applicant Roll ${roll} will go back to "Pending for approval" and the comment will be removed.`,
+                icon: 'warning',
+                confirmButtonText: current === '1' ? 'Yes, undo approval' : 'Yes, undo rejection',
+                confirmButtonColor: '#f39c12'
+            })
+        };
+
+        function renderAdmissionStatus(box, data) {
+            box.dataset.status = String(data.status);
+            box.querySelectorAll('[data-show-for]').forEach(el => {
+                el.classList.toggle('d-none', el.dataset.showFor !== box.dataset.status);
+            });
+            box.querySelector('.admission-comment').value = '';
+
+            const statusEl = document.getElementById(`status-${data.id}`);
+            if (statusEl) {
+                statusEl.textContent = data.label;
+                statusEl.className = `badge ${data.badge}`;
+            }
+            const commentEl = document.getElementById(`comment-${data.id}`);
+            if (commentEl) {
+                commentEl.textContent = data.comment || '';
+                commentEl.classList.toggle('d-none', !data.comment);
+            }
+        }
+
         document.addEventListener('click', async (e) => {
-            const btn = e.target.closest('.btn-approve-admission');
+            const btn = e.target.closest('.btn-admission-status');
             if (!btn) return;
 
-            const roll = btn.dataset.roll;
-            const url = btn.dataset.url;
-            const approved = btn.dataset.approved === '1';
-            const actionTxt = approved ? 'undo approval' : 'approve';
+            const box = btn.closest('.admission-actions');
+            const newStatus = btn.dataset.set;
+            const comment = newStatus === '0' ? '' : box.querySelector('.admission-comment').value.trim();
 
-            const confirm = await Swal.fire({
-                title: `Confirm ${actionTxt}?`,
-                text: `Are you sure you want to ${actionTxt} for Applicant Roll ${roll}?`,
-                icon: 'question',
+            const result = await Swal.fire(Object.assign({
                 showCancelButton: true,
-                confirmButtonText: `Yes, ${actionTxt}`,
-                cancelButtonText: 'Cancel'
-            });
-            if (!confirm.isConfirmed) return;
+                cancelButtonText: 'Cancel',
+                reverseButtons: true
+            }, ADMISSION_DIALOGS[newStatus](box.dataset.roll, box.dataset.status, comment)));
+            if (!result.isConfirmed) return;
 
-            btn.disabled = true;
+            box.querySelectorAll('button, textarea').forEach(b => b.disabled = true);
 
             try {
-                const res = await fetch(url, {
+                const res = await fetch(box.dataset.url, {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': csrf,
@@ -324,39 +385,28 @@
                         'Accept': 'application/json',
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({toggle: true})
+                    body: JSON.stringify({status: Number(newStatus), comment: comment || null})
                 });
-                const data = await res.json();
-                if (!res.ok || !data.ok) throw new Error(data.msg || 'Failed to update.');
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) throw new Error(data.msg || data.message || 'Failed to update.');
 
-                // 1) Update button state/label
-                btn.textContent = data.label; // 'Undo' or 'Approve Admission'
-                btn.title = data.label === 'Undo' ? 'Undo approval' : 'Approve Admission';
-                btn.dataset.approved = data.approved ? '1' : '0';
-                btn.classList.remove('btn-success', 'btn-danger', 'btn-warning');
-                btn.classList.add(data.class); // 'btn-danger' or 'btn-success'
+                renderAdmissionStatus(box, data);
 
-                // 2) Update Status badge live
-                const statusSel = btn.dataset.statusTarget;              // "#status-123"
-                const statusEl = statusSel ? document.querySelector(statusSel) : null;
-                if (statusEl) {
-                    statusEl.textContent = data.approved ? 'Approved' : 'Pending';
-                    statusEl.classList.remove('bg-success', 'bg-secondary', 'bg-warning');
-                    statusEl.classList.add(data.approved ? 'bg-success' : 'bg-secondary');
-                }
-
-                // Toast
                 Swal.fire({
                     icon: 'success',
-                    title: data.approved ? 'Approved' : 'Approval undone',
-                    text: data.approved ? 'Admission approved.' : 'Admission approval has been undone.',
-                    timer: 1200,
+                    title: data.label,
+                    text: `Applicant Roll ${box.dataset.roll} is now: ${data.label}.`,
+                    timer: 1400,
                     showConfirmButton: false
                 });
             } catch (err) {
                 Swal.fire({icon: 'error', title: 'Error', text: err.message || 'Something went wrong.'});
             } finally {
-                btn.disabled = false;
+                box.querySelectorAll('button, textarea').forEach(b => b.disabled = false);
+                // approval stays locked until Final Submit
+                if (box.dataset.final !== '1') {
+                    box.querySelector('[data-set="1"]').disabled = true;
+                }
             }
         });
     </script>

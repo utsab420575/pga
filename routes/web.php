@@ -364,10 +364,10 @@ Route::get('approve-admission', [HomeController::class, 'approve_admission'])
     ->middleware('roles:admin,head')
     ->name('approve-admission');
 
-//approve individual applicant using sweetalert
-Route::post('approve-admission/{applicant}', [AdmissionApprovalController::class, 'toggle'])
+//approve / reject / undo an individual applicant using sweetalert
+Route::post('approve-admission/{applicant}/status', [AdmissionApprovalController::class, 'updateStatus'])
     ->middleware(['auth','roles:admin,head'])
-    ->name('approve-admission.toggle');
+    ->name('approve-admission.status');
 
 
 //unpaid applicants (no action buttons)
